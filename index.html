@@ -143,6 +143,7 @@ function addWeek(data){
   rows.forEach(r => addRow(w, r));
   document.getElementById('weeks').appendChild(w);
   save();
+  if (!data) setTimeout(() => w.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 }
 
 function nextStart(){
@@ -286,9 +287,11 @@ function makeNames(w){
 const saved = load();
 if (saved && saved.weeks && saved.weeks.length) saved.weeks.forEach(addWeek); else addWeek();
 showBackupInfo();
+// בפתיחה גוללים לשבוע האחרון
+{ const ws = document.querySelectorAll('.week'); if (ws.length > 1) setTimeout(() => ws[ws.length-1].scrollIntoView({ block: 'start' }), 50); }
 
 // בדיקת גרסה: אפליקציה במסך הבית של אייפון שומרת עותק ישן, אז בכל פתיחה בודקים אם יש גרסה חדשה
-const VERSION = 6;
+const VERSION = 7;
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
