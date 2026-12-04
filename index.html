@@ -271,7 +271,11 @@ function makeNames(w){
     s.onclick = () => {
       if (!lastCell || !w.contains(lastCell)) return;
       lastCell.innerText = lastCell.innerText.trim() ? lastCell.innerText + '\n' + nm : nm;
-      lastCell.focus(); save();
+      save();
+      // קפיצה למשבצת הבאה באותו יום (השורה הבאה, אותה עמודה)
+      const tr = lastCell.parentElement, idx = [...tr.children].indexOf(lastCell);
+      const next = tr.nextElementSibling && tr.nextElementSibling.children[idx];
+      if (next) { lastCell = next; next.focus(); } else { lastCell.focus(); }
     };
     namesEl.appendChild(s);
   });
@@ -284,7 +288,7 @@ if (saved && saved.weeks && saved.weeks.length) saved.weeks.forEach(addWeek); el
 showBackupInfo();
 
 // בדיקת גרסה: אפליקציה במסך הבית של אייפון שומרת עותק ישן, אז בכל פתיחה בודקים אם יש גרסה חדשה
-const VERSION = 5;
+const VERSION = 6;
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
