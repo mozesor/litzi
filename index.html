@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="סידור עבודה">
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta name="theme-color" content="#25D366">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
@@ -276,6 +277,21 @@ NAMES.forEach(nm => {
 const saved = load();
 if (saved && saved.weeks && saved.weeks.length) saved.weeks.forEach(addWeek); else addWeek();
 showBackupInfo();
+
+// בדיקת גרסה: אפליקציה במסך הבית של אייפון שומרת עותק ישן, אז בכל פתיחה בודקים אם יש גרסה חדשה
+const VERSION = 3;
+async function checkVersion(){
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const v = await r.json();
+    if (v.version > VERSION && !sessionStorage.getItem('reloaded-' + v.version)) {
+      sessionStorage.setItem('reloaded-' + v.version, '1');
+      location.reload();
+    }
+  } catch(e) {}
+}
+checkVersion();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 </script>
 </body>
 </html>
