@@ -22,6 +22,8 @@
   button.danger { color: #b00; border-color: #b00; }
   button.wa { background: #25D366; border-color: #1da851; color: #fff; font-weight: bold; }
   button.wa:hover { background: #1da851; }
+  .backup-info { font-size: 13px; color: #666; }
+  .backup-info.warn { color: #b00; font-weight: bold; }
   .week { background: #fff; padding: 12px; margin-bottom: 18px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
   .week-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
   .week-head .title { font-weight: bold; font-size: 16px; }
@@ -50,15 +52,18 @@
 <div class="bar">
   <button onclick="addWeek()">+ הוסף שבוע</button>
   <button onclick="window.print()">הדפסה / שמירה כ-PDF</button>
-  <button onclick="copyText()">העתק כטקסט לוואטסאפ</button>
+  <button onclick="backup()">גיבוי</button>
+  <button onclick="document.getElementById('restoreFile').click()">שחזור מגיבוי</button>
+  <input type="file" id="restoreFile" accept=".json,application/json" style="display:none" onchange="restore(this)">
   <button class="danger" onclick="newSchedule()">סידור חדש (ניקוי הכל)</button>
+  <span class="backup-info" id="backupInfo"></span>
 </div>
 
 <div class="names" id="names" title="לחיצה על שם מכניסה אותו לתא שבו הסמן"></div>
 
 <div id="weeks"></div>
 
-<div class="hint">לוחצים על תא ומקלידים. Enter יורד שורה בתוך התא. הכל נשמר אוטומטית בדפדפן של המכשיר הזה. לשליחה לצוות: "שתף בוואטסאפ" (טקסט) או "שתף כתמונה" (תמונה של הטבלה) ליד כל שבוע. במחשב התמונה יורדת לקובץ ומצרפים אותו בוואטסאפ.</div>
+<div class="hint">לוחצים על תא ומקלידים. Enter יורד שורה בתוך התא. הכל נשמר אוטומטית במכשיר הזה. לשליחה לצוות: "שתף כתמונה" ליד כל שבוע. "גיבוי" שומר קובץ קטן (באייפון לתוך "קבצים" / iCloud Drive), ו"שחזור מגיבוי" טוען אותו חזרה, גם בטלפון אחר.</div>
 
 <script>
 const DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי'];
@@ -121,7 +126,6 @@ function addWeek(data){
       <span class="title">שבוע ${n}</span>
       <label>מתחיל ביום ראשון: <input type="date"></label>
       <button onclick="addRow(this.closest('.week')); save()">+ שורה</button>
-      <button class="wa" onclick="shareWeekText(this.closest('.week'))">שתף בוואטסאפ</button>
       <button class="wa" onclick="shareWeekImage(this.closest('.week'))">שתף כתמונה</button>
       <button class="danger" onclick="if(confirm('למחוק את השבוע?')){this.closest('.week').remove(); save();}">מחק שבוע</button>
     </div>
@@ -154,29 +158,51 @@ function newSchedule(){
   addWeek();
 }
 
-function weekText(w){
-  const heads = [...w.querySelectorAll('thead th.day')].map(t => t.textContent.replace('\n',' '));
-  let out = '*סידור עבודה, ' + w.querySelector('.title').textContent + '*\n';
-  heads.forEach((h, i) => {
-    const col = [...w.querySelectorAll('tbody tr')].map(tr => tr.querySelectorAll('td[contenteditable]')[i].innerText.trim().replace(/\n/g,' ')).filter(Boolean);
-    out += '*' + h + '*: ' + col.join(', ') + '\n';
-  });
-  return out;
-}
-
-function copyText(){
-  const out = [...document.querySelectorAll('.week')].map(weekText).join('\n');
-  navigator.clipboard.writeText(out.trim()).then(() => alert('הועתק. אפשר להדביק בוואטסאפ.'));
-}
-
-// שיתוף שבוע אחד כטקסט: בטלפון נפתח תפריט השיתוף, אחרת נפתח וואטסאפ עם הטקסט מוכן
-function shareWeekText(w){
-  const text = weekText(w).trim();
-  if (navigator.share && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
-    navigator.share({ text }).catch(()=>{});
-  } else {
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+// גיבוי: קובץ קטן עם כל הסידור. באייפון נפתח תפריט השיתוף ובוחרים "שמור בקבצים", במחשב הקובץ יורד.
+const BACKUP_KEY = KEY + '-last-backup';
+function todayStr(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+async function backup(){
+  save();
+  const name = 'סידור-עבודה-גיבוי-' + todayStr() + '.json';
+  const blob = new Blob([localStorage.getItem(KEY) || '{"weeks":[]}'], { type: 'application/json' });
+  const file = new File([blob], name, { type: 'application/json' });
+  let done = false;
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'גיבוי סידור עבודה' }); done = true; } catch(e) { if (e.name === 'AbortError') return; }
   }
+  if (!done) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  localStorage.setItem(BACKUP_KEY, todayStr());
+  showBackupInfo();
+}
+function restore(input){
+  const f = input.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      if (!data || !Array.isArray(data.weeks)) throw new Error();
+      if (!confirm('לטעון את הגיבוי? הסידור הנוכחי במכשיר יוחלף.')) return;
+      document.getElementById('weeks').innerHTML = '';
+      if (data.weeks.length) data.weeks.forEach(addWeek); else addWeek();
+      save();
+      alert('הגיבוי נטען.');
+    } catch(e) { alert('זה לא קובץ גיבוי של סידור העבודה.'); }
+    input.value = '';
+  };
+  r.readAsText(f);
+}
+function showBackupInfo(){
+  const el = document.getElementById('backupInfo');
+  const last = localStorage.getItem(BACKUP_KEY);
+  if (!last) { el.textContent = 'עדיין לא נעשה גיבוי'; el.classList.add('warn'); return; }
+  const days = Math.floor((new Date() - new Date(last + 'T00:00:00')) / 86400000);
+  const [y,m,d] = last.split('-');
+  el.textContent = 'גיבוי אחרון: ' + Number(d) + '/' + Number(m) + '/' + y;
+  el.classList.toggle('warn', days >= 14);
 }
 
 // ציור הטבלה לתמונה (בלי ספריות חיצוניות, עובד גם בלי אינטרנט)
@@ -249,6 +275,7 @@ NAMES.forEach(nm => {
 // start
 const saved = load();
 if (saved && saved.weeks && saved.weeks.length) saved.weeks.forEach(addWeek); else addWeek();
+showBackupInfo();
 </script>
 </body>
 </html>
