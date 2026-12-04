@@ -36,7 +36,7 @@
   td.rowbtn { border: none; width: 28px; background: transparent; padding: 0; }
   td.rowbtn button { font-size: 12px; padding: 2px 6px; border-color: #ccc; color: #888; }
   .hint { font-size: 13px; color: #666; margin-top: 6px; }
-  .names { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .names { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
   .names span { background: #fff; border: 1px solid #bbb; border-radius: 14px; padding: 3px 10px; font-size: 14px; cursor: pointer; user-select: none; }
   .names span:hover { background: #ffe; }
   @media print {
@@ -59,8 +59,6 @@
   <button class="danger" onclick="newSchedule()">סידור חדש (ניקוי הכל)</button>
   <span class="backup-info" id="backupInfo"></span>
 </div>
-
-<div class="names" id="names" title="לחיצה על שם מכניסה אותו לתא שבו הסמן"></div>
 
 <div id="weeks"></div>
 
@@ -131,10 +129,12 @@ function addWeek(data){
       <button class="wa" onclick="shareWeekImage(this.closest('.week'))">שתף כתמונה</button>
       <button class="danger" onclick="if(confirm('למחוק את השבוע?')){this.closest('.week').remove(); save();}">מחק שבוע</button>
     </div>
+    <div class="names-slot"></div>
     <table>
       <thead><tr>${DAYS.map(()=>'<th class="day"></th>').join('')}<th class="rowbtn-head" style="border:none;background:none;width:28px"></th></tr></thead>
       <tbody></tbody>
     </table>`;
+  w.querySelector('.names-slot').replaceWith(makeNames(w));
   const dateInput = w.querySelector('input[type=date]');
   dateInput.value = (data && data.start) || nextStart();
   dateInput.addEventListener('change', () => { renderHeaders(w); save(); });
@@ -261,18 +261,22 @@ async function shareWeekImage(w){
   alert('התמונה ירדה למחשב. עכשיו אפשר לצרף אותה בוואטסאפ.');
 }
 
-// name chips
-const namesEl = document.getElementById('names');
-NAMES.forEach(nm => {
-  const s = document.createElement('span'); s.textContent = nm;
-  s.onmousedown = e => e.preventDefault();
-  s.onclick = () => {
-    if (!lastCell) return;
-    lastCell.innerText = lastCell.innerText.trim() ? lastCell.innerText + '\n' + nm : nm;
-    lastCell.focus(); save();
-  };
-  namesEl.appendChild(s);
-});
+// שורת שמות לכל שבוע: לחיצה על שם מכניסה אותו לתא האחרון שנבחר באותו שבוע
+function makeNames(w){
+  const namesEl = document.createElement('div'); namesEl.className = 'names';
+  namesEl.title = 'לחיצה על שם מכניסה אותו לתא שבו הסמן';
+  NAMES.forEach(nm => {
+    const s = document.createElement('span'); s.textContent = nm;
+    s.onmousedown = e => e.preventDefault();
+    s.onclick = () => {
+      if (!lastCell || !w.contains(lastCell)) return;
+      lastCell.innerText = lastCell.innerText.trim() ? lastCell.innerText + '\n' + nm : nm;
+      lastCell.focus(); save();
+    };
+    namesEl.appendChild(s);
+  });
+  return namesEl;
+}
 
 // start
 const saved = load();
@@ -280,7 +284,7 @@ if (saved && saved.weeks && saved.weeks.length) saved.weeks.forEach(addWeek); el
 showBackupInfo();
 
 // בדיקת גרסה: אפליקציה במסך הבית של אייפון שומרת עותק ישן, אז בכל פתיחה בודקים אם יש גרסה חדשה
-const VERSION = 4;
+const VERSION = 5;
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
