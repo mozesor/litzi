@@ -73,7 +73,8 @@ const KEY = 'work-schedule-v1';
 let lastCell = null;
 
 function fmt(d){ return d.getDate() + '/' + (d.getMonth()+1); }
-function isoToday(){ const d=new Date(); d.setDate(d.getDate()-d.getDay()); return d.toISOString().slice(0,10); }
+function localISO(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function isoToday(){ const d=new Date(); d.setDate(d.getDate()-d.getDay()); return localISO(d); }
 
 function load(){
   try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch(e){ return null; }
@@ -150,7 +151,7 @@ function nextStart(){
   const last = weeks[weeks.length-1].value;
   if (!last) return isoToday();
   const d = new Date(last + 'T00:00:00'); d.setDate(d.getDate()+7);
-  return d.toISOString().slice(0,10);
+  return localISO(d);
 }
 
 function newSchedule(){
@@ -279,7 +280,7 @@ if (saved && saved.weeks && saved.weeks.length) saved.weeks.forEach(addWeek); el
 showBackupInfo();
 
 // בדיקת גרסה: אפליקציה במסך הבית של אייפון שומרת עותק ישן, אז בכל פתיחה בודקים אם יש גרסה חדשה
-const VERSION = 3;
+const VERSION = 4;
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
